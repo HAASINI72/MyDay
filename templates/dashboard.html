@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0a1119">
+    <title>AI Assistant | MyDay AI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+    <script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>
+</head>
+<body>
+    <div class="app-shell">
+        <button class="sidebar-scrim" type="button" aria-label="Close navigation" tabindex="-1"></button>
+
+        <aside class="sidebar" id="app-sidebar" aria-label="Main navigation">
+            <a class="brand" href="{{ url_for('auth.dashboard') }}">
+                <span class="brand-mark" aria-hidden="true">M</span>
+                <span class="brand-copy">
+                    <span class="brand-name">MyDay <strong>AI</strong></span>
+                    <span class="brand-tagline">Turn plans into progress</span>
+                </span>
+            </a>
+
+            <p class="nav-heading">WORKSPACE</p>
+            <nav class="primary-nav">
+                <a class="nav-link" href="{{ url_for('auth.dashboard') }}">
+                    <span class="nav-icon" aria-hidden="true">⌂</span>
+                    <span>Dashboard</span>
+                </a>
+                <a class="nav-link is-active" href="#assistant" aria-current="page">
+                    <span class="nav-icon nav-icon-spark" aria-hidden="true">✦</span>
+                    <span>AI Assistant</span>
+                </a>
+                <span class="nav-link nav-link-disabled" aria-disabled="true">
+                    <span class="nav-icon" aria-hidden="true">✓</span>
+                    <span>Tasks</span>
+                    <span class="nav-soon">SOON</span>
+                </span>
+                <span class="nav-link nav-link-disabled" aria-disabled="true">
+                    <span class="nav-icon" aria-hidden="true">▤</span>
+                    <span>Notes</span>
+                    <span class="nav-soon">SOON</span>
+                </span>
+                <span class="nav-link nav-link-disabled" aria-disabled="true">
+                    <span class="nav-icon" aria-hidden="true">◷</span>
+                    <span>Reminders</span>
+                    <span class="nav-soon">SOON</span>
+                </span>
+            </nav>
+
+            <div class="sidebar-bottom">
+                <p class="nav-heading">PREFERENCES</p>
+                <span class="nav-link nav-link-disabled" aria-disabled="true">
+                    <span class="nav-icon" aria-hidden="true">⚙</span>
+                    <span>Settings</span>
+                    <span class="nav-soon">SOON</span>
+                </span>
+
+                <div class="sidebar-profile">
+                    <span class="profile-avatar" aria-hidden="true">{{ user_name[:1]|upper }}</span>
+                    <span class="profile-copy">
+                        <span class="profile-name">{{ user_name }}</span>
+                        <span class="profile-caption">MyDay account</span>
+                    </span>
+                </div>
+                <form class="logout-form" method="post" action="{{ url_for('auth.logout') }}">
+                    <button class="nav-link logout-link" type="submit">
+                        <span class="nav-icon" aria-hidden="true">↗</span>
+                        <span>Logout</span>
+                    </button>
+                </form>
+            </div>
+        </aside>
+
+        <main class="main-panel" id="assistant">
+            <header class="topbar">
+                <button class="menu-toggle" type="button" aria-label="Open navigation"
+                        aria-controls="app-sidebar" aria-expanded="false">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+                <div class="breadcrumb">
+                    <span>Workspace</span>
+                    <span class="breadcrumb-divider" aria-hidden="true">/</span>
+                    <strong>AI Assistant</strong>
+                </div>
+                <div class="topbar-profile">
+                    <span class="online-indicator" aria-hidden="true"></span>
+                    <span>{{ user_name }}</span>
+                    <span class="profile-avatar profile-avatar-small" aria-hidden="true">{{ user_name[:1]|upper }}</span>
+                </div>
+            </header>
+
+            <section class="assistant-workspace" aria-label="AI assistant chat">
+                <div class="chat-heading">
+                    <div class="assistant-icon" aria-hidden="true">✦</div>
+                    <div>
+                        <h1>AI Assistant</h1>
+                        <p>Your thought partner for a more intentional day</p>
+                    </div>
+                    <span class="preview-badge"><span></span> AI CHAT</span>
+                </div>
+
+                <div class="chat-messages" id="chat-messages" role="log"
+                     aria-live="polite" aria-relevant="additions text">
+                    <article class="chat-message assistant-message">
+                        <span class="message-avatar assistant-avatar" aria-hidden="true">✦</span>
+                        <div class="message-body">
+                            <div class="message-meta">
+                                <span>MyDay AI</span>
+                                <time>Just now</time>
+                            </div>
+                            <div class="message-bubble">
+                                <p>Hello! I'm MyDay AI. How can I help you organize your day?</p>
+                            </div>
+                        </div>
+                    </article>
+                    <div id="chat-history"></div>
+                    <div id="chat-live"></div>
+                </div>
+
+                <div class="composer-area">
+                    <form class="chat-composer" id="chat-form">
+                        <label class="visually-hidden" for="chat-input">Message MyDay AI</label>
+                        <textarea id="chat-input" name="message" rows="1" maxlength="4000"
+                                  placeholder="Ask MyDay AI anything..."
+                                  autocomplete="off"></textarea>
+                        <button class="send-button" type="submit" aria-label="Send message">
+                            <span>Send</span>
+                            <span class="send-icon" aria-hidden="true">↑</span>
+                        </button>
+                    </form>
+                    <p class="composer-note">MyDay AI can help you plan; task and reminder actions are not connected yet.</p>
+                </div>
+            </section>
+        </main>
+    </div>
+</body>
+</html>

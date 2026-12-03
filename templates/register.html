@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Create account | MyDay AI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
+</head>
+<body>
+    <main class="auth-layout">
+        <section class="auth-card" aria-labelledby="page-title">
+            <a class="brand" href="{{ url_for('home') }}">MyDay <span>AI</span></a>
+            <p class="eyebrow">A BETTER DAY STARTS HERE</p>
+            <h1 id="page-title">Create your account</h1>
+            <p class="page-description">Make space for what matters and turn your plans into progress.</p>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <div class="message-list" aria-live="polite">
+                        {% for category, message in messages %}
+                            <p class="message message-{{ category }}">{{ message }}</p>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+
+            <form method="post" action="{{ url_for('auth.register') }}" class="auth-form">
+                <label for="full_name">Full name</label>
+                <input id="full_name" name="full_name" type="text" autocomplete="name"
+                       value="{{ full_name|default('') }}" required>
+
+                <label for="email">Email</label>
+                <input id="email" name="email" type="email" autocomplete="email"
+                       value="{{ email|default('') }}" required>
+
+                <label for="password">Password</label>
+                <input id="password" name="password" type="password"
+                       autocomplete="new-password" required>
+
+                <label for="confirm_password">Confirm password</label>
+                <input id="confirm_password" name="confirm_password" type="password"
+                       autocomplete="new-password" required>
+
+                <button class="button button-primary" type="submit">Create account</button>
+            </form>
+
+            <p class="auth-switch">Already have an account?
+                <a class="text-link" href="{{ url_for('auth.login') }}">Log in</a>
+            </p>
+        </section>
+    </main>
+</body>
+</html>

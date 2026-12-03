@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MyDay AI | Turn Plans Into Progress</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
+</head>
+<body class="landing-page">
+    <main class="landing-card">
+        <a class="brand" href="{{ url_for('home') }}">MyDay <span>AI</span></a>
+        <p class="eyebrow">YOUR DAY, WITH DIRECTION</p>
+        <h1>MyDay AI</h1>
+        <p class="tagline">Turning Plans Into Progress.</p>
+        <p class="page-description">Welcome to MyDay AI. Your day starts here.</p>
+        <div class="landing-actions">
+            <a class="button button-primary" href="{{ url_for('auth.register') }}">Create your account</a>
+            <a class="text-link" href="{{ url_for('auth.login') }}">Already have an account? Log in</a>
+        </div>
+    </main>
+</body>
+</html>
