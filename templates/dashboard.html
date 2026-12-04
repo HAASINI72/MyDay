@@ -27,7 +27,7 @@
                     <span class="nav-icon" aria-hidden="true">⌂</span>
                     <span>Dashboard</span>
                 </a>
-                <a class="nav-link is-active" href="#assistant" aria-current="page">
+                <a class="nav-link is-active" href="#assistant" data-view="assistant" aria-current="page">
                     <span class="nav-icon nav-icon-spark" aria-hidden="true">✦</span>
                     <span>AI Assistant</span>
                 </a>
@@ -36,16 +36,18 @@
                     <span>Tasks</span>
                     <span class="nav-soon">SOON</span>
                 </span>
-                <span class="nav-link nav-link-disabled" aria-disabled="true">
+                <a class="nav-link" href="#notes" data-view="notes">
                     <span class="nav-icon" aria-hidden="true">▤</span>
                     <span>Notes</span>
-                    <span class="nav-soon">SOON</span>
-                </span>
-                <span class="nav-link nav-link-disabled" aria-disabled="true">
+                </a>
+                <a class="nav-link" href="#reminders" data-view="reminders">
                     <span class="nav-icon" aria-hidden="true">◷</span>
                     <span>Reminders</span>
-                    <span class="nav-soon">SOON</span>
-                </span>
+                </a>
+                <a class="nav-link" href="#events" data-view="events">
+                    <span class="nav-icon" aria-hidden="true">▦</span>
+                    <span>Events</span>
+                </a>
             </nav>
 
             <div class="sidebar-bottom">
@@ -72,7 +74,7 @@
             </div>
         </aside>
 
-        <main class="main-panel" id="assistant">
+        <main class="main-panel" id="app-main">
             <header class="topbar">
                 <button class="menu-toggle" type="button" aria-label="Open navigation"
                         aria-controls="app-sidebar" aria-expanded="false">
@@ -83,7 +85,7 @@
                 <div class="breadcrumb">
                     <span>Workspace</span>
                     <span class="breadcrumb-divider" aria-hidden="true">/</span>
-                    <strong>AI Assistant</strong>
+                    <strong id="page-title">AI Assistant</strong>
                 </div>
                 <div class="topbar-profile">
                     <span class="online-indicator" aria-hidden="true"></span>
@@ -92,7 +94,7 @@
                 </div>
             </header>
 
-            <section class="assistant-workspace" aria-label="AI assistant chat">
+            <section class="assistant-workspace" id="assistant" aria-label="AI assistant chat">
                 <div class="chat-heading">
                     <div class="assistant-icon" aria-hidden="true">✦</div>
                     <div>
@@ -131,7 +133,247 @@
                             <span class="send-icon" aria-hidden="true">↑</span>
                         </button>
                     </form>
-                    <p class="composer-note">MyDay AI can help you plan; task and reminder actions are not connected yet.</p>
+                    <p class="composer-note">MyDay AI can help you plan, capture notes, and manage reminders.</p>
+                </div>
+            </section>
+
+            <section class="reminders-workspace" id="reminders" aria-labelledby="reminders-heading" hidden>
+                <header class="reminders-heading">
+                    <div class="reminders-heading-icon" aria-hidden="true">◷</div>
+                    <div>
+                        <h1 id="reminders-heading">Reminders</h1>
+                        <p>Schedule important moments and keep them on track</p>
+                    </div>
+                </header>
+
+                <div class="reminders-layout">
+                    <section class="reminders-list-panel" aria-label="Saved reminders">
+                        <div class="reminders-list-toolbar">
+                            <label class="visually-hidden" for="reminders-search">Search reminders</label>
+                            <input id="reminders-search" class="reminders-search" type="search"
+                                   placeholder="Search your reminders..." autocomplete="off">
+                            <button class="reminders-primary-button" id="create-reminder-button" type="button">
+                                <span aria-hidden="true">＋</span>
+                                <span>New reminder</span>
+                            </button>
+                        </div>
+
+                        <div class="reminder-counts" aria-label="Reminder counts">
+                            <span class="reminder-count"><strong id="pending-reminder-count">0</strong> Pending</span>
+                            <span class="reminder-count"><strong id="completed-reminder-count">0</strong> Completed</span>
+                        </div>
+
+                        <p class="reminders-feedback" id="reminders-list-status" role="status"
+                           aria-live="polite" hidden></p>
+                        <div class="reminders-empty-state" id="reminders-list-empty" hidden>
+                            <span class="reminders-empty-icon" aria-hidden="true">◷</span>
+                            <h2>No reminders yet</h2>
+                            <p>Create a reminder to keep an important date and time in view.</p>
+                        </div>
+                        <div class="reminders-list" id="reminders-list" role="list"
+                             aria-label="Your reminders" aria-busy="false"></div>
+                    </section>
+
+                    <section class="reminder-editor-panel" aria-label="Reminder editor">
+                        <div class="reminder-editor-empty" id="reminder-editor-empty">
+                            <span class="reminders-empty-icon" aria-hidden="true">✎</span>
+                            <h2>Select a reminder</h2>
+                            <p>Choose a reminder from your list or create a new one to get started.</p>
+                        </div>
+                        <form class="reminder-editor-form" id="reminder-editor-form" hidden>
+                            <div class="reminder-editor-header">
+                                <div>
+                                    <p class="reminder-editor-state" id="reminder-editor-state">New reminder</p>
+                                    <p class="reminder-editor-hint">Times stay in your local time zone.</p>
+                                </div>
+                                <span class="reminder-editor-indicator" aria-hidden="true">✦</span>
+                            </div>
+
+                            <div class="reminder-editor-fields">
+                                <label for="reminder-title">Title</label>
+                                <input id="reminder-title" name="title" type="text" maxlength="255"
+                                       placeholder="Give your reminder a title" required>
+
+                                <label for="reminder-description">Description</label>
+                                <textarea id="reminder-description" name="description"
+                                          placeholder="Add optional details..."></textarea>
+
+                                <div class="reminder-date-time-grid">
+                                    <div>
+                                        <label for="reminder-date">Date</label>
+                                        <input id="reminder-date" name="reminder_date" type="date" required>
+                                    </div>
+                                    <div>
+                                        <label for="reminder-time">Time</label>
+                                        <input id="reminder-time" name="reminder_time" type="time" required>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <p class="reminders-feedback reminder-editor-feedback" id="reminder-editor-status"
+                               role="status" aria-live="polite" hidden></p>
+                            <div class="reminder-editor-actions">
+                                <button class="reminders-danger-button" id="delete-reminder-button" type="button">
+                                    Delete
+                                </button>
+                                <button class="reminders-complete-button" id="complete-reminder-button" type="button">
+                                    Mark completed
+                                </button>
+                                <button class="reminders-primary-button" id="save-reminder-button" type="submit">
+                                    Save reminder
+                                </button>
+                            </div>
+                        </form>
+                    </section>
+                </div>
+            </section>
+
+            <section class="events-workspace" id="events" aria-labelledby="events-heading" hidden>
+                <header class="events-heading">
+                    <div class="events-heading-icon" aria-hidden="true">▦</div>
+                    <div>
+                        <h1 id="events-heading">Events</h1>
+                        <p>Organize meetings, classes, and important moments</p>
+                    </div>
+                    <button class="events-primary-button events-header-button" id="create-event-button" type="button">
+                        <span aria-hidden="true">＋</span>
+                        <span>Add Event</span>
+                    </button>
+                </header>
+
+                <div class="events-layout">
+                    <section class="events-list-panel" aria-label="Scheduled events">
+                        <div class="events-list-toolbar">
+                            <label class="visually-hidden" for="events-search">Search events</label>
+                            <input id="events-search" class="events-search" type="search"
+                                   placeholder="Search your events..." autocomplete="off">
+                        </div>
+                        <p class="events-feedback" id="events-list-status" role="status"
+                           aria-live="polite" hidden></p>
+                        <div class="events-empty-state" id="events-list-empty" hidden>
+                            <span class="events-empty-icon" aria-hidden="true">▦</span>
+                            <h2>No events yet</h2>
+                            <p>Add an event to keep your schedule visible.</p>
+                        </div>
+                        <div class="events-list" id="events-list" role="list"
+                             aria-label="Your events" aria-busy="false"></div>
+                    </section>
+
+                    <section class="event-editor-panel" aria-label="Event editor">
+                        <div class="event-editor-empty" id="event-editor-empty">
+                            <span class="events-empty-icon" aria-hidden="true">✎</span>
+                            <h2>Select an event</h2>
+                            <p>Choose an event from your list or add a new event.</p>
+                        </div>
+                        <form class="event-editor-form" id="event-editor-form" hidden>
+                            <div class="event-editor-header">
+                                <div>
+                                    <p class="event-editor-state" id="event-editor-state">New event</p>
+                                    <p class="event-editor-hint">Times stay in your local time zone.</p>
+                                </div>
+                                <span class="event-editor-indicator" aria-hidden="true">✦</span>
+                            </div>
+
+                            <div class="event-editor-fields">
+                                <label for="event-title">Title</label>
+                                <input id="event-title" name="title" type="text" maxlength="255"
+                                       placeholder="Give your event a title" required>
+
+                                <label for="event-description">Description</label>
+                                <textarea id="event-description" name="description"
+                                          placeholder="Add optional details..."></textarea>
+
+                                <label for="event-start-time">Start</label>
+                                <input id="event-start-time" name="start_time"
+                                       type="datetime-local" required>
+
+                                <label for="event-end-time">End <span class="event-field-optional">(optional)</span></label>
+                                <input id="event-end-time" name="end_time" type="datetime-local">
+                            </div>
+
+                            <p class="events-feedback event-editor-feedback" id="event-editor-status"
+                               role="status" aria-live="polite" hidden></p>
+                            <div class="event-editor-actions">
+                                <button class="events-danger-button" id="delete-event-button" type="button">
+                                    Delete
+                                </button>
+                                <button class="events-primary-button" id="save-event-button" type="submit">
+                                    Save event
+                                </button>
+                            </div>
+                        </form>
+                    </section>
+                </div>
+            </section>
+
+            <section class="notes-workspace" id="notes" aria-labelledby="notes-heading" hidden>
+                <header class="notes-heading">
+                    <div class="notes-heading-icon" aria-hidden="true">▤</div>
+                    <div>
+                        <h1 id="notes-heading">Notes</h1>
+                        <p>Keep your thoughts and plans in one place</p>
+                    </div>
+                </header>
+
+                <div class="notes-layout">
+                    <section class="notes-list-panel" aria-label="Saved notes">
+                        <div class="notes-list-toolbar">
+                            <label class="visually-hidden" for="notes-search">Search notes</label>
+                            <input id="notes-search" class="notes-search" type="search"
+                                   placeholder="Search your notes..." autocomplete="off">
+                            <button class="notes-primary-button" id="create-note-button" type="button">
+                                <span aria-hidden="true">＋</span>
+                                <span>New note</span>
+                            </button>
+                        </div>
+                        <p class="notes-feedback" id="notes-list-status" role="status"
+                           aria-live="polite" hidden></p>
+                        <div class="notes-empty-state" id="notes-list-empty" hidden>
+                            <span class="notes-empty-icon" aria-hidden="true">▤</span>
+                            <h2>No notes yet</h2>
+                            <p>Create a note to capture an idea, plan, or reminder.</p>
+                        </div>
+                        <div class="notes-list" id="notes-list" role="list"
+                             aria-label="Your notes" aria-busy="false"></div>
+                    </section>
+
+                    <section class="note-editor-panel" aria-label="Note editor">
+                        <div class="note-editor-empty" id="note-editor-empty">
+                            <span class="notes-empty-icon" aria-hidden="true">✎</span>
+                            <h2>Select a note</h2>
+                            <p>Choose a note from your list or create a new one to get started.</p>
+                        </div>
+                        <form class="note-editor-form" id="note-editor-form" hidden>
+                            <div class="note-editor-header">
+                                <div>
+                                    <p class="note-editor-state" id="note-editor-state">New note</p>
+                                    <p class="note-editor-hint">Your notes are private to your account.</p>
+                                </div>
+                                <span class="note-editor-indicator" aria-hidden="true">✦</span>
+                            </div>
+
+                            <div class="note-editor-fields">
+                                <label for="note-title">Title</label>
+                                <input id="note-title" name="title" type="text" maxlength="255"
+                                       placeholder="Give your note a title" required>
+
+                                <label for="note-content">Content</label>
+                                <textarea id="note-content" name="content"
+                                          placeholder="Start writing your note..."></textarea>
+                            </div>
+
+                            <p class="notes-feedback note-editor-feedback" id="note-editor-status"
+                               role="status" aria-live="polite" hidden></p>
+                            <div class="note-editor-actions">
+                                <button class="notes-danger-button" id="delete-note-button" type="button">
+                                    Delete
+                                </button>
+                                <button class="notes-primary-button" id="save-note-button" type="submit">
+                                    Save note
+                                </button>
+                            </div>
+                        </form>
+                    </section>
                 </div>
             </section>
         </main>

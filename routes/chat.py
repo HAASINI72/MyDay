@@ -10,6 +10,18 @@ from agents.task_agent import (
     TaskToolExecutionError,
     confirm_task_deletion,
 )
+from agents.note_agent import (
+    NoteDeletionConfirmationRequired,
+    confirm_note_deletion,
+)
+from agents.reminder_agent import (
+    ReminderDeletionConfirmationRequired,
+    confirm_reminder_deletion,
+)
+from agents.event_agent import (
+    EventDeletionConfirmationRequired,
+    confirm_event_deletion,
+)
 from config.database import get_db_connection
 from services.gemini_service import (
     GeminiConfigurationError,
@@ -23,6 +35,9 @@ logger = logging.getLogger(__name__)
 HISTORY_LIMIT = 12
 MAX_MESSAGE_LENGTH = 4000
 PENDING_DELETE_SESSION_KEY = "pending_task_deletion"
+PENDING_NOTE_DELETE_SESSION_KEY = "pending_note_deletion"
+PENDING_REMINDER_DELETE_SESSION_KEY = "pending_reminder_deletion"
+PENDING_EVENT_DELETE_SESSION_KEY = "pending_event_deletion"
 
 
 class DatabaseUnavailableError(Exception):
@@ -192,6 +207,80 @@ def _read_pending_deletion():
     return pending
 
 
+def _pending_note_deletion_prompt(pending):
+    return (
+        f"Do you want me to delete “{pending['title']}” "
+        f"(note ID {pending['note_id']})? Reply exactly "
+        f"`confirm delete note {pending['note_id']}` to confirm, or `cancel`."
+    )
+
+
+def _read_pending_note_deletion():
+    pending = session.get(PENDING_NOTE_DELETE_SESSION_KEY)
+    if pending is None:
+        return None
+    if (
+        not isinstance(pending, dict)
+        or not isinstance(pending.get("note_id"), int)
+        or isinstance(pending.get("note_id"), bool)
+        or pending["note_id"] < 1
+        or not isinstance(pending.get("title"), str)
+    ):
+        session.pop(PENDING_NOTE_DELETE_SESSION_KEY, None)
+        return None
+    return pending
+
+
+def _pending_reminder_deletion_prompt(pending):
+    return (
+        f"Do you want me to delete “{pending['title']}” "
+        f"(reminder ID {pending['reminder_id']})? Reply exactly "
+        f"`confirm delete reminder {pending['reminder_id']}` to confirm, "
+        "or `cancel`."
+    )
+
+
+def _read_pending_reminder_deletion():
+    pending = session.get(PENDING_REMINDER_DELETE_SESSION_KEY)
+    if pending is None:
+        return None
+    if (
+        not isinstance(pending, dict)
+        or not isinstance(pending.get("reminder_id"), int)
+        or isinstance(pending.get("reminder_id"), bool)
+        or pending["reminder_id"] < 1
+        or not isinstance(pending.get("title"), str)
+    ):
+        session.pop(PENDING_REMINDER_DELETE_SESSION_KEY, None)
+        return None
+    return pending
+
+
+def _pending_event_deletion_prompt(pending):
+    return (
+        f"Do you want me to delete “{pending['title']}” "
+        f"(event ID {pending['event_id']})? Reply exactly "
+        f"`confirm delete event {pending['event_id']}` to confirm, "
+        "or `cancel`."
+    )
+
+
+def _read_pending_event_deletion():
+    pending = session.get(PENDING_EVENT_DELETE_SESSION_KEY)
+    if pending is None:
+        return None
+    if (
+        not isinstance(pending, dict)
+        or not isinstance(pending.get("event_id"), int)
+        or isinstance(pending.get("event_id"), bool)
+        or pending["event_id"] < 1
+        or not isinstance(pending.get("title"), str)
+    ):
+        session.pop(PENDING_EVENT_DELETE_SESSION_KEY, None)
+        return None
+    return pending
+
+
 @chat_bp.route("/api/chat", methods=["GET", "POST"])
 def chat():
     user_id = session.get("user_id")
@@ -231,6 +320,9 @@ def chat():
 
     history.append({"role": "user", "message": message})
     pending_deletion = _read_pending_deletion()
+    pending_note_deletion = _read_pending_note_deletion()
+    pending_reminder_deletion = _read_pending_reminder_deletion()
+    pending_event_deletion = _read_pending_event_deletion()
     if pending_deletion is not None:
         pending_task_id = pending_deletion["task_id"]
         if message.casefold() == "cancel":
@@ -245,16 +337,148 @@ def chat():
                 reply = deletion["message"]
         else:
             reply = _pending_deletion_prompt(pending_deletion)
+    elif pending_note_deletion is not None:
+        pending_note_id = pending_note_deletion["note_id"]
+        if message.casefold() == "cancel":
+            session.pop(PENDING_NOTE_DELETE_SESSION_KEY, None)
+            reply = (
+                f"Deletion cancelled for “{pending_note_deletion['title']}”."
+            )
+        elif message.casefold() == f"confirm delete note {pending_note_id}":
+            session.pop(PENDING_NOTE_DELETE_SESSION_KEY, None)
+            deletion = confirm_note_deletion(pending_note_id)
+            if deletion.get("ok") is True:
+                reply = f"Deleted note “{pending_note_deletion['title']}”."
+            else:
+                reply = deletion.get(
+                    "message",
+                    "The note could not be deleted right now.",
+                )
+        else:
+            reply = _pending_note_deletion_prompt(pending_note_deletion)
+    elif pending_reminder_deletion is not None:
+        pending_reminder_id = pending_reminder_deletion["reminder_id"]
+        if message.casefold() == "cancel":
+            session.pop(PENDING_REMINDER_DELETE_SESSION_KEY, None)
+            reply = (
+                "Deletion cancelled for "
+                f"“{pending_reminder_deletion['title']}”."
+            )
+        elif (
+            message.casefold()
+            == f"confirm delete reminder {pending_reminder_id}".casefold()
+        ):
+            session.pop(PENDING_REMINDER_DELETE_SESSION_KEY, None)
+            deletion = confirm_reminder_deletion(pending_reminder_id)
+            if deletion.get("ok") is True:
+                reply = (
+                    "Deleted reminder "
+                    f"“{pending_reminder_deletion['title']}”."
+                )
+            else:
+                reply = deletion.get(
+                    "message",
+                    "The reminder could not be deleted right now.",
+                )
+        else:
+            reply = _pending_reminder_deletion_prompt(
+                pending_reminder_deletion
+            )
+    elif pending_event_deletion is not None:
+        pending_event_id = pending_event_deletion["event_id"]
+        if message.casefold() == "cancel":
+            session.pop(PENDING_EVENT_DELETE_SESSION_KEY, None)
+            reply = (
+                "Deletion cancelled for "
+                f"“{pending_event_deletion['title']}”."
+            )
+        elif (
+            message.casefold()
+            == f"confirm delete event {pending_event_id}".casefold()
+        ):
+            session.pop(PENDING_EVENT_DELETE_SESSION_KEY, None)
+            deletion = confirm_event_deletion(pending_event_id)
+            if deletion.get("ok") is True:
+                reply = (
+                    "Deleted event "
+                    f"“{pending_event_deletion['title']}”."
+                )
+            else:
+                reply = deletion.get(
+                    "message",
+                    "The event could not be deleted right now.",
+                )
+        else:
+            reply = _pending_event_deletion_prompt(
+                pending_event_deletion
+            )
     else:
         try:
             reply = generate_reply(history)
         except TaskDeletionConfirmationRequired as confirmation:
-            pending_deletion = {
-                "task_id": confirmation.task_id,
-                "title": confirmation.title,
-            }
-            session[PENDING_DELETE_SESSION_KEY] = pending_deletion
-            reply = _pending_deletion_prompt(pending_deletion)
+            if (
+                PENDING_NOTE_DELETE_SESSION_KEY in session
+                or PENDING_REMINDER_DELETE_SESSION_KEY in session
+                or PENDING_EVENT_DELETE_SESSION_KEY in session
+            ):
+                reply = "Please resolve the existing deletion confirmation first."
+            else:
+                pending_deletion = {
+                    "task_id": confirmation.task_id,
+                    "title": confirmation.title,
+                }
+                session[PENDING_DELETE_SESSION_KEY] = pending_deletion
+                reply = _pending_deletion_prompt(pending_deletion)
+        except NoteDeletionConfirmationRequired as confirmation:
+            if (
+                PENDING_DELETE_SESSION_KEY in session
+                or PENDING_REMINDER_DELETE_SESSION_KEY in session
+                or PENDING_EVENT_DELETE_SESSION_KEY in session
+            ):
+                reply = "Please resolve the existing deletion confirmation first."
+            else:
+                pending_note_deletion = {
+                    "note_id": confirmation.note_id,
+                    "title": confirmation.title,
+                }
+                session[PENDING_NOTE_DELETE_SESSION_KEY] = pending_note_deletion
+                reply = _pending_note_deletion_prompt(pending_note_deletion)
+        except ReminderDeletionConfirmationRequired as confirmation:
+            if (
+                PENDING_DELETE_SESSION_KEY in session
+                or PENDING_NOTE_DELETE_SESSION_KEY in session
+                or PENDING_EVENT_DELETE_SESSION_KEY in session
+            ):
+                reply = "Please resolve the existing deletion confirmation first."
+            else:
+                pending_reminder_deletion = {
+                    "reminder_id": confirmation.reminder_id,
+                    "title": confirmation.title,
+                }
+                session[PENDING_REMINDER_DELETE_SESSION_KEY] = (
+                    pending_reminder_deletion
+                )
+                reply = _pending_reminder_deletion_prompt(
+                    pending_reminder_deletion
+                )
+        except EventDeletionConfirmationRequired as confirmation:
+            if (
+                PENDING_DELETE_SESSION_KEY in session
+                or PENDING_NOTE_DELETE_SESSION_KEY in session
+                or PENDING_REMINDER_DELETE_SESSION_KEY in session
+            ):
+                reply = "Please resolve the existing deletion confirmation first."
+            else:
+                pending_event_deletion = {
+                    "event_id": confirmation.event_id,
+                    "title": confirmation.title,
+                }
+                session[PENDING_EVENT_DELETE_SESSION_KEY] = (
+                    pending_event_deletion
+                )
+                reply = _pending_event_deletion_prompt(
+                    pending_event_deletion
+                )
         except TaskToolExecutionError as error:
             reply = str(error)
         except GeminiConfigurationError:

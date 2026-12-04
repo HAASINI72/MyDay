@@ -6,9 +6,29 @@ from unittest.mock import Mock, patch
 from flask import Flask
 from google.genai import types
 
+import agents.note_agent as note_agent
+import agents.event_agent as event_agent
 import agents.task_agent as task_agent
 import routes.chat as chat_routes
 import services.gemini_service as gemini_service
+
+
+def _tool_call_response(function_calls):
+    model_content = types.Content(
+        role="model",
+        parts=[
+            types.Part.from_function_call(
+                name=function_call.name,
+                args=function_call.args,
+            )
+            for function_call in function_calls
+        ],
+    )
+    return SimpleNamespace(
+        function_calls=function_calls,
+        candidates=[SimpleNamespace(content=model_content)],
+        text=None,
+    )
 
 
 class TaskAgentTests(unittest.TestCase):
@@ -329,6 +349,143 @@ class TaskAgentTests(unittest.TestCase):
             "What would you like me to confirm?",
         )
 
+    def test_listing_requests_dispatch_one_filtered_read(self):
+        requests = (
+            ("Show me all my pending tasks.", "Pending"),
+            ("Show all my tasks.", None),
+            ("Show my completed tasks.", "Completed"),
+        )
+        tasks = [
+            {"id": 11, "priority": "High"},
+            {"id": 12, "priority": "Medium"},
+            {"id": 13, "priority": "Low"},
+        ]
+        for message, status in requests:
+            with self.subTest(message=message):
+                function_calls = [
+                    types.FunctionCall(
+                        name="get_user_tasks",
+                        args={
+                            **({"status": status} if status is not None else {}),
+                            "priority": priority,
+                        },
+                        id=f"call-{index}",
+                    )
+                    for index, priority in enumerate(
+                        ("High", "Medium", "Low"),
+                        start=1,
+                    )
+                ]
+                client = Mock()
+                client.models.generate_content.side_effect = [
+                    _tool_call_response(function_calls),
+                    SimpleNamespace(
+                        function_calls=None,
+                        candidates=[],
+                        text="Here are your tasks.",
+                    ),
+                ]
+
+                with (
+                    patch.dict(
+                        "os.environ",
+                        {
+                            "GEMINI_API_KEY": "test-key",
+                            "GEMINI_MODEL": "test-model",
+                        },
+                    ),
+                    patch.object(
+                        gemini_service,
+                        "_get_client",
+                        return_value=client,
+                    ),
+                    patch.object(
+                        task_agent.task_service,
+                        "get_user_tasks",
+                        return_value=tasks,
+                    ) as get_tasks,
+                ):
+                    reply = gemini_service.generate_reply(
+                        [{"role": "user", "message": message}]
+                    )
+
+                self.assertEqual(reply, "Here are your tasks.")
+                if status is None:
+                    get_tasks.assert_called_once_with()
+                else:
+                    get_tasks.assert_called_once_with(status=status)
+                function_responses = client.models.generate_content.call_args_list[
+                    1
+                ].kwargs["contents"][-1]
+                self.assertEqual(function_responses.role, "user")
+                self.assertEqual(len(function_responses.parts), 3)
+                for part, priority in zip(
+                    function_responses.parts,
+                    ("High", "Medium", "Low"),
+                ):
+                    self.assertTrue(part.function_response)
+                    self.assertEqual(
+                        [
+                            task["priority"]
+                            for task in part.function_response.response["result"]
+                        ],
+                        [priority],
+                    )
+
+    def test_normal_conversation_does_not_dispatch_a_task_tool(self):
+        client = Mock()
+        client.models.generate_content.return_value = SimpleNamespace(
+            function_calls=None,
+            candidates=[],
+            text="Hello! How can I help?",
+        )
+        with (
+            patch.dict(
+                "os.environ",
+                {"GEMINI_API_KEY": "test-key", "GEMINI_MODEL": "test-model"},
+            ),
+            patch.object(gemini_service, "_get_client", return_value=client),
+            patch.object(gemini_service, "dispatch_tool_call") as dispatch,
+        ):
+            reply = gemini_service.generate_reply(
+                [{"role": "user", "message": "Hello"}]
+            )
+
+        self.assertEqual(reply, "Hello! How can I help?")
+        dispatch.assert_not_called()
+
+    def test_distinct_multiple_tool_calls_are_still_rejected(self):
+        function_calls = [
+            types.FunctionCall(
+                name="get_user_tasks",
+                args={"status": "Pending"},
+                id="call-1",
+            ),
+            types.FunctionCall(
+                name="get_user_tasks",
+                args={"status": "Completed"},
+                id="call-2",
+            ),
+        ]
+        client = Mock()
+        client.models.generate_content.return_value = _tool_call_response(
+            function_calls
+        )
+        with (
+            patch.dict(
+                "os.environ",
+                {"GEMINI_API_KEY": "test-key", "GEMINI_MODEL": "test-model"},
+            ),
+            patch.object(gemini_service, "_get_client", return_value=client),
+            patch.object(gemini_service, "dispatch_tool_call") as dispatch,
+        ):
+            with self.assertRaises(gemini_service.TaskToolExecutionError):
+                gemini_service.generate_reply(
+                    [{"role": "user", "message": "Show pending tasks"}]
+                )
+
+        dispatch.assert_not_called()
+
     def test_gemini_function_call_round_trip_is_manual_and_limited(self):
         function_call = types.FunctionCall(
             name="create_task",
@@ -396,10 +553,32 @@ class TaskAgentTests(unittest.TestCase):
         self.assertTrue(
             first_call.kwargs["config"].automatic_function_calling.disable
         )
-        self.assertEqual(
-            len(first_call.kwargs["config"].tools[0].function_declarations),
-            5,
+        declarations = (
+            first_call.kwargs["config"].tools[0].function_declarations
         )
+        expected_names = {
+            declaration.name
+            for declaration in task_agent.TASK_FUNCTION_DECLARATIONS
+        } | {
+            declaration.name
+            for declaration in note_agent.NOTE_FUNCTION_DECLARATIONS
+        } | {
+            declaration.name
+            for declaration in gemini_service.REMINDER_FUNCTION_DECLARATIONS
+        } | {
+            declaration.name
+            for declaration in gemini_service.PLANNING_FUNCTION_DECLARATIONS
+        } | {
+            declaration.name
+            for declaration in gemini_service.EVENT_FUNCTION_DECLARATIONS
+        }
+        self.assertEqual(len(declarations), 25)
+        self.assertEqual(
+            {declaration.name for declaration in declarations},
+            expected_names,
+        )
+        for declaration in declarations:
+            self.assertNotIn("user_id", declaration.parameters.properties)
         final_contents = client.models.generate_content.call_args_list[1].kwargs[
             "contents"
         ]

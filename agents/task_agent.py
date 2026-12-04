@@ -230,8 +230,6 @@ def _validate_arguments(name, arguments):
             raise ValueError
         if "priority" in args and args["priority"] not in PRIORITIES:
             raise ValueError
-        args.setdefault("status", None)
-        args.setdefault("priority", None)
     elif name == "update_task":
         _validate_task_id(args["task_id"])
         fields = set(args) - {"task_id"}
@@ -344,6 +342,51 @@ def dispatch_tool_call(name, arguments):
         }
 
     return {"ok": True, "result": _json_compatible(result)}
+
+
+def dispatch_task_listing_calls(function_calls):
+    """Coalesce compatible list calls into one user-scoped task query."""
+    try:
+        arguments = [
+            _validate_arguments("get_user_tasks", call.args)
+            for call in function_calls
+        ]
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return [
+            {
+                "ok": False,
+                "error": "Some task details are missing or invalid.",
+            }
+            for _ in function_calls
+        ]
+
+    statuses = [item.get("status") for item in arguments]
+    if any(status != statuses[0] for status in statuses[1:]):
+        return None
+
+    priorities = [item.get("priority") for item in arguments]
+    query = {}
+    if statuses[0] is not None:
+        query["status"] = statuses[0]
+    if all(priority == priorities[0] for priority in priorities[1:]):
+        if priorities[0] is not None:
+            query["priority"] = priorities[0]
+
+    result = dispatch_tool_call("get_user_tasks", query)
+    if not result["ok"]:
+        return [result for _ in function_calls]
+
+    tasks = result["result"]
+    responses = []
+    for item in arguments:
+        priority = item.get("priority")
+        filtered_tasks = (
+            tasks
+            if priority is None
+            else [task for task in tasks if task.get("priority") == priority]
+        )
+        responses.append({"ok": True, "result": filtered_tasks})
+    return responses
 
 
 def confirm_task_deletion(task_id):

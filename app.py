@@ -5,6 +5,9 @@ from flask import Flask, render_template
 
 from routes.auth import auth_bp
 from routes.chat import chat_bp
+from routes.notes import notes_bp
+from routes.reminders import reminders_bp
+from routes.events import events_bp
 
 load_dotenv()
 
@@ -27,6 +30,9 @@ def create_app():
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(chat_bp)
+    app.register_blueprint(notes_bp)
+    app.register_blueprint(reminders_bp)
+    app.register_blueprint(events_bp)
     return app
 
 
